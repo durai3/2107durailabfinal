@@ -1,0 +1,129 @@
+case 1:
+    { // Motor Test
+      EUSCIA0_OutString("Motor Test: Initializing motor...\r\n");
+      Motor_Init();
+      EUSCIA0_OutString("Motor Test: Driving forward for 2 seconds\r\n");
+      Motor_Forward(7000, 7000); // roughly 50% duty
+      Clock_Delay1ms(2000);
+      Motor_Stop();
+      EUSCIA0_OutString("Motor Test: Stopped\r\n");
+      menu = 1;
+      cmd = 0xDEAD;
+      break;
+    }
+
+    case 2:
+    { // IR Sensor Test
+      uint32_t r17, r12, r16;
+      uint32_t nr, nc, nl;
+      int32_t dr, dc, dl;
+      EUSCIA0_OutString("IR Sensor Test: Initializing ADC...\r\n");
+      ADC0_InitSWTriggerCh17_12_16();
+      // read initial values and prime LPF
+      ADC_In17_12_16(&r17, &r12, &r16);
+      LPF_Init(r17, 10);
+      LPF_Init2(r12, 10);
+      LPF_Init3(r16, 10);
+      EUSCIA0_OutString("IR Sensor Test: Sampling 10 values (filtered)\r\n");
+      for (int i = 0; i < 10; i++)
+      {
+        ADC_In17_12_16(&r17, &r12, &r16);
+        nr = LPF_Calc(r17);
+        nc = LPF_Calc2(r12);
+        nl = LPF_Calc3(r16);
+        dr = RightConvert((int32_t)nr);
+        dc = CenterConvert((int32_t)nc);
+        dl = LeftConvert((int32_t)nl);
+        EUSCIA0_OutString("Raw R=");
+        EUSCIA0_OutUDec(nr);
+        EUSCIA0_OutString(" C=");
+        EUSCIA0_OutUDec(nc);
+        EUSCIA0_OutString(" L=");
+        EUSCIA0_OutUDec(nl);
+        EUSCIA0_OutString("  Dist mm (R,C,L)=");
+        EUSCIA0_OutUDec((uint32_t)dr);
+        EUSCIA0_OutString(",");
+        EUSCIA0_OutUDec((uint32_t)dc);
+        EUSCIA0_OutString(",");
+        EUSCIA0_OutUDec((uint32_t)dl);
+        EUSCIA0_OutChar(CR);
+        EUSCIA0_OutChar(LF);
+        Clock_Delay1ms(200);
+      }
+      menu = 1;
+      cmd = 0xDEAD;
+      break;
+    }
+
+    case 3:
+    { // Bumper Test
+      EUSCIA0_OutString("Bumper Test: Initialize bump sensors and poll for 5 seconds\r\n");
+      BumpInt_Init(0); // no callback, just use polling
+      uint32_t t = 0;
+      for (t = 0; t < 50; t++)
+      {
+        uint8_t bumps = BumpInt_Read();
+        EUSCIA0_OutString("Bumps=0x");
+        EUSCIA0_OutUHex2(bumps);
+        EUSCIA0_OutChar(CR);
+        EUSCIA0_OutChar(LF);
+        Clock_Delay1ms(100);
+      }
+      EUSCIA0_OutString("Bumper Test: Done\r\n");
+      menu = 1;
+      cmd = 0xDEAD;
+      break;
+    }
+
+    case 4:
+    { // Reflectance Sensor Test
+      EUSCIA0_OutString("Reflectance Test: Initializing reflectance sensor\r\n");
+      Reflectance_Init();
+      EUSCIA0_OutString("Reflectance Test: Reading center sensors 10 times\r\n");
+      for (int i = 0; i < 10; i++)
+      {
+        Reflectance_Start();
+        Clock_Delay1ms(1); // wait ~1 ms
+        uint8_t data = Reflectance_End();
+        int32_t pos = Reflectance_Position(data);
+        EUSCIA0_OutString("Reflectance bits=0x");
+        EUSCIA0_OutUHex2(data);
+        EUSCIA0_OutString(" pos=");
+        EUSCIA0_OutUDec((uint32_t)pos);
+        EUSCIA0_OutChar(CR);
+        EUSCIA0_OutChar(LF);
+        Clock_Delay1ms(200);
+      }
+      menu = 1;
+      cmd = 0xDEAD;
+      break;
+    }
+
+    case 5:
+    { // Tachometer Test
+      EUSCIA0_OutString("Tachometer Test: Initializing tachometer and motors\r\n");
+      Tachometer_Init();
+      Motor_Init();
+      EUSCIA0_OutString("Tachometer Test: Driving forward for 2 seconds while measuring\r\n");
+      Motor_Forward(7000, 7000);
+      Clock_Delay1ms(500);
+      // take measurements a few times
+      for (int i = 0; i < 4; i++)
+      {
+        uint16_t leftTach, rightTach;
+        int32_t leftSteps, rightSteps;
+        enum TachDirection leftDir, rightDir;
+        Tachometer_Get(&leftTach, &leftDir, &leftSteps, &rightTach, &rightDir, &rightSteps);
+        EUSCIA0_OutString("LeftTach=");
+        EUSCIA0_OutUDec(leftTach);
+        EUSCIA0_OutString(" RightTach=");
+        EUSCIA0_OutUDec(rightTach);
+        EUSCIA0_OutString(" Lsteps=");
+        EUSCIA0_OutUDec((uint32_t)leftSteps);
+        EUSCIA0_OutString(" Rsteps=");
+        EUSCIA0_OutUDec((uint32_t)rightSteps);
+        EUSCIA0_OutChar(CR);
+        EUSCIA0_OutChar(LF);
+        Clock_Delay1ms(400);
+      }
+      Motor_Stop();
